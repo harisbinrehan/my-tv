@@ -73,7 +73,7 @@ fun KeyButton(
             .clip(shape)
             .then(if (brush != null) Modifier.background(brush) else Modifier.background(color))
             .then(if (outlined) Modifier.border(1.dp, Palette.Line, shape) else Modifier)
-            .background(if (pressed) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (pressed) Palette.Text.copy(alpha = 0.10f) else Color.Transparent)
             .semantics {
                 role = Role.Button
                 contentDescription = label

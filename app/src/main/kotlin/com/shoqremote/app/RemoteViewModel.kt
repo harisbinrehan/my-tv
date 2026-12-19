@@ -55,6 +55,19 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun openLiveTv() = link.openLiveTv()
 
+    fun openHeadphones(pair: Boolean) = link.openHeadphones(pair)
+
+    private val prefs = app.getSharedPreferences("shoq-remote", android.content.Context.MODE_PRIVATE)
+
+    init {
+        com.shoqremote.app.ui.Palette.theme = com.shoqremote.app.ui.themeOf(prefs.getString("theme", null))
+    }
+
+    fun setTheme(key: String) {
+        prefs.edit().putString("theme", key).apply()
+        com.shoqremote.app.ui.Palette.theme = com.shoqremote.app.ui.themeOf(key)
+    }
+
     fun setVolume(level: Int) = link.setVolume(level)
 
     fun watchChannel(number: Int) = link.watchChannel(number)

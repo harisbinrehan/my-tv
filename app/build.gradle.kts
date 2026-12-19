@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,8 +15,26 @@ android {
         applicationId = "com.shoqremote.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "21.0"
+        versionCode = 22
+        versionName = "22.0"
+    }
+
+    // Releases are signed with the My Tv key kept in the GitHub repo's secrets (the release workflow passes it in);
+    // on a computer it can also come from ~/.mytv/release.jks + release.properties. Without either, the debug key.
+    val home = System.getProperty("user.home")
+    val localProps = Properties().apply {
+        file("$home/.mytv/release.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
+    val keystore = System.getenv("MYTV_KEYSTORE_FILE") ?: file("$home/.mytv/release.jks").takeIf { it.exists() }?.path
+    signingConfigs {
+        if (keystore != null) {
+            create("mytv") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("MYTV_KEYSTORE_PASSWORD") ?: localProps.getProperty("storePassword")
+                keyAlias = System.getenv("MYTV_KEY_ALIAS") ?: localProps.getProperty("keyAlias")
+                keyPassword = System.getenv("MYTV_KEY_PASSWORD") ?: localProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -22,7 +42,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("mytv") ?: signingConfigs.getByName("debug")
         }
     }
 

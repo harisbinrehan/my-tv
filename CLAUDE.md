@@ -12,7 +12,7 @@ Claude Code reads automatically), or paste it into a chat together with the sour
 - An Android app that controls the PTCL Shoq TV box over home Wi-Fi with Google's **Android TV Remote
   protocol v2**, the protocol the Google TV phone app uses. No ADB, no developer mode, no root on the box.
 - It talks to **one box only**: the box's TLS certificate is pinned, and any other device is refused.
-- Package `com.shoqremote.app`, app name **My Tv**, current version **5.0 (versionCode 5)**.
+- Package `com.shoqremote.app`, app name **My Tv**, current version **22.0 (versionCode 22)**.
 - Stack: Kotlin, Jetpack Compose (Material 3), minSdk 26, targetSdk 35, no third-party libraries beyond
   AndroidX and kotlinx-coroutines. The protocol is implemented by hand in this repo.
 
@@ -33,7 +33,30 @@ Requests made over the build, all implemented in version 3 unless noted:
 8. TV section: list all channels by category (Sports, News and so on), search them, pin and arrange them.
    Partly done: the list starts empty because no channel list could be obtained (see section 9).
 
-## 3. Current state (version 21: version 5, plus section 9 item 6, the activity log in section 8, and in-app updates in section 7)
+## 3. Current state (version 22: version 5, plus section 9 item 6, the activity log in section 8, and in-app updates in section 7)
+
+### Version 22 (2026-12-19)
+
+- The ⋮ dropdown is now a Settings page (gear in the header, `ui/SettingsPage.kt`): Headphones on the TV, Theme,
+  Phone (notification controls, volume buttons, stay connected, widget, quick settings tile), TV box (TV settings,
+  Pair again with a confirmation), About (check for updates).
+- **Headphones** (`TvLink.openHeadphones`). Mapped on the box with the owner at the TV, 2026-12-19:
+  - The gear (Home, Up, OK) opens the Settings side panel **on the page last used**, so `toSettingsList` presses
+    Left twice: Left goes up one page and does nothing on the main list.
+  - Main list: Network & Internet, Accounts & sign-in, Apps, Device Preferences, Remotes & accessories (last).
+    Inside it: Add accessory, then paired devices (the owner's buds: NEBULA). One Back from any top page closes it.
+  - A paired device's page has only **Change name** and **Unpair**: the box has no Connect/Disconnect. Buds connect
+    by themselves out of the case; put back in, the box's sound returns to the TV by itself (tested). The owner's
+    earlier silent TV was the TV set's own sound output setting, which the app can't reach.
+  - Pair new headphones: Down ×6, OK, Up ×10, OK (Add accessory, which starts the search: confirmed on the TV).
+    Paired headphones: the same, then Down onto the first device; the owner unpairs with the pad.
+- **Themes** (`AppThemes` in `ui/Theme.kt`): Midnight (the original), Ocean, Emerald, Sunset, Rose, Pure black,
+  Daylight (light). `Palette` reads the chosen theme from Compose state, so a pick repaints at once; pref `theme`.
+  The status bar icons follow it (dark icons on Daylight).
+- **Power button**: a spinner and "Turning the TV on/off..." until the box confirms, plus 4 s for the TV set to
+  follow over HDMI; taps meanwhile are ignored (the owner kept tapping, and a second tap undid the first).
+  Turning off was a bare key before. Not tried on the box: it would switch the owner's TV.
+- The box's address on the LAN is now 192.168.1.62 and its certificate changed (it is accepted by its CN, the box MAC).
 
 ### Version 21 (2026-11-17)
 
@@ -340,7 +363,9 @@ app/          the Android app
   AppCatalog.kt     Play Store name and icon fetch and cache; fallback labels
   BoxFinder.kt      mDNS discovery when the box's address changes
   ui/RemoteScreen.kt  scaffold, top bar and menu, Remote section, pairing
-  ui/AppsScreen.kt, ui/TvScreen.kt, ui/NowScreen.kt, ui/KeyButton.kt, ui/Theme.kt
+  ui/AppsScreen.kt, ui/TvScreen.kt, ui/NowScreen.kt, ui/KeyButton.kt, ui/Theme.kt (themes)
+  ui/SettingsPage.kt  the Settings page (headphones, theme, phone options, TV box, updates)
+.github/workflows/release.yml  builds, signs with the key in the repo secrets, publishes the release
 ```
 
 ## 7. Build, install and signing
@@ -351,12 +376,15 @@ app/          the Android app
 - Build: `./gradlew :atvremote:test :app:assembleRelease`; the APK is
   `app/build/outputs/apk/release/app-release.apk`. `./build.sh` runs the same and files the APK as `../Apps/MyTv-v<versionCode>.apk` (the `Apps` folder next to
   this source folder; every version the owner installs is kept there). It refuses to overwrite an existing version.
-- Release builds are shrunk with R8 and **signed with the building machine's debug keystore**. An APK built on
-  another computer cannot install over the shared APK: uninstall the old app first (pairing is then lost, pair
-  again) or sign with one keystore from now on.
+- Release builds are shrunk with R8 and signed with the **My Tv release key**, created 2026-12-19. It lives in the
+  GitHub repo's Actions secrets (`MYTV_KEYSTORE_BASE64`, `MYTV_KEYSTORE_PASSWORD`, `MYTV_KEY_ALIAS`,
+  `MYTV_KEY_PASSWORD`), so any computer signed in to GitHub can publish. A copy is in `~/.mytv/release.jks` and
+  `release.properties` on the Mac that made it; `app/build.gradle.kts` uses those (or the `MYTV_*` environment
+  variables) when present, otherwise the debug key. Certificate SHA-256 `45b1296a85b8c8239e67cfe3063c290245466b51ed54a5188061a93d0d7d5b11`.
+- Versions 4 to 21 were signed with the first laptop's debug keystore, which this Mac doesn't have. Version 22 is the
+  first with the release key, so it can't install over 21: uninstall My Tv once and pair again. From 22 on, updates
+  install in place.
 - Bump `versionCode` (and `versionName`) in `app/build.gradle.kts` for every APK the owner installs.
-- Version 4 onwards is signed with this owner's Mac debug keystore (`~/.android/debug.keystore`). Version 3 was
-  signed elsewhere, so it must be uninstalled once before version 4 installs. Keep that keystore to update in place.
 - Install by sideloading; Android may warn about an unknown developer.
 
 ### In-app updates and the public repo (version 9 and later)
@@ -368,13 +396,15 @@ app/          the Android app
   Update downloads the APK over HTTPS, checks the SHA-256, and commits it through `PackageInstaller`; Android
   shows its confirmation (`UpdateReceiver`), and the first time asks to allow installing from My Tv.
   `BootReceiver` also handles `MY_PACKAGE_REPLACED` to bring the notification back after an update.
-- Publish with `./release.sh "notes"` after bumping the version. Never publish an APK signed with any other key.
+- Publish: bump the version, commit and push to main, then `./release.sh "notes"` (or Actions › Release › Run
+  workflow on github.com). `.github/workflows/release.yml` builds, runs the tests, signs with the secrets and
+  creates release `v<versionCode>` with the APK and `update.json`. Never publish an APK signed with any other key.
 - After publishing, GitHub's `releases/latest` can keep pointing at the previous release for a few minutes on some
   of its servers (seen 2026-11-16: the emulator got v9 for about 5 minutes while the Mac already got v10). That is
   not an app bug; the in-app update to v10 then worked end to end on the emulator (permission page, download,
   SHA-256 check, Android's confirmation, "My Tv updated to 10.0").
-- **Security rule: the signing keystore (`~/.android/debug.keystore` on the owner's Mac) is what stops anyone
-  else's APK from replacing the app.** Never commit it, upload it or copy it into the repo. Also never commit
+- **Security rule: the release key (GitHub secrets, `~/.mytv/`) is what stops anyone else's APK from replacing the
+  app.** Never commit it, print it or copy it into the repo. Also never commit
   `state/` (CLI pairing key), `local.properties`, `~/.android/adbkey` (wireless debugging key) or APKs.
   `.gitignore` covers these. Before pushing, grep for keys and personal details as on 2026-11-16.
 
@@ -442,7 +472,7 @@ adb logcat -v time -s MyTv
    While NetMirror was on screen the box reported `com.netflix.ninja`, so NetMirror may be installed under Netflix's
    package; to confirm, ask what the Netflix tile opens. Apps Google Play has no page for (HTTP 404,
    `Storage.noPlayPage`) now say "Tap the mic and say 'Open <name>'"; tiles can be renamed.
-   The Mac test identity lives in `~/Library/Application Support/MyTvCli/state` (re-paired 2026-11-16 21:3x).
+   The Mac test identity lives in `~/Library/Application Support/MyTvCli/state` (this Mac paired 2026-12-19).
    **The box forgot that pairing when it restarted at 18:28**; check whether phones lose theirs too.
 
 ## 10. If this is a different Shoq box

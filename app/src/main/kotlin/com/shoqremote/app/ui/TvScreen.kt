@@ -123,7 +123,7 @@ internal fun TvPage(state: UiState, vm: RemoteViewModel, onWatching: () -> Unit)
                     unfocusedContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = Palette.Indigo,
+                    cursorColor = Palette.Accent,
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = if (dial != null) ImeAction.Go else ImeAction.Search),
                 keyboardActions = KeyboardActions(onGo = { dial?.let(watch) }),
@@ -196,16 +196,16 @@ private fun DialRow(number: Int, state: UiState, watch: (Int) -> Unit) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(CardBrush)
-            .border(1.dp, Palette.Indigo.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
+            .border(1.dp, Palette.Accent.copy(alpha = 0.45f), RoundedCornerShape(20.dp))
             .clickable(onClickLabel = "Watch channel $number") { watch(number) }
             .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.LiveTv, null, tint = Palette.Indigo)
+        Icon(Icons.Rounded.LiveTv, null, tint = Palette.Accent)
         Spacer(Modifier.width(12.dp))
         Text("Watch channel $number", fontWeight = FontWeight.SemiBold, color = Palette.Text, modifier = Modifier.weight(1f))
         if (busy) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Palette.Indigo)
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Palette.Accent)
         } else {
             Button(onClick = { watch(number) }) { Text("Go") }
         }

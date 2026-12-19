@@ -115,6 +115,9 @@ const val HOME_PACKAGE = "com.launcher.ptcl"
 const val LIVE_TV_PACKAGE = "com.zte.CTBrowser"
 const val CHANNEL_PREFIX = "channel:"
 const val POWER_TARGET = "power"
+const val POWER_OFF_TARGET = "power-off"
+/** How long the TV set takes to follow the box on or off over HDMI; the power button waits this out. */
+private const val TV_FOLLOWS_MS = 4_000L
 const val YOUTUBE_PACKAGE = "com.google.android.youtube.tv"
 private const val YOUTUBE_SEARCH = "https://www.youtube.com/results?search_query="
 private const val PLAY_STORE = "com.android.vending"
@@ -216,9 +219,26 @@ class TvLink(private val app: Application) {
     }
 
     /** One button that never does the wrong thing: turns the TV off only when the box says it's on. */
+    /**
+     * The box answers in about a second, but the TV set follows it over HDMI some seconds later, so the button keeps
+     * its spinner (and ignores taps) until then: a second tap would undo the first (owner, 2026-12-19).
+     */
     fun power() {
         val now = _state.value
-        if (now.link == Link.CONNECTED && now.power == true) key(Keys.POWER) else turnOn()
+        if (now.opening == POWER_TARGET || now.opening == POWER_OFF_TARGET) {
+            return notify(if (now.opening == POWER_TARGET) "Turning the TV on, one moment." else "Turning the TV off, one moment.")
+        }
+        if (now.link == Link.CONNECTED && now.power == true) turnOff() else turnOn()
+    }
+
+    private fun turnOff() {
+        val remote = client ?: return notify(NOT_CONNECTED)
+        Trace.i("turn off")
+        runOpening(POWER_OFF_TARGET) {
+            remote.sendKey(Keys.POWER)
+            val off = withTimeoutOrNull(8_000) { _state.first { it.power == false || it.link != Link.CONNECTED } } != null
+            if (off) delay(TV_FOLLOWS_MS) else notify("The box didn't say it switched off. Try again in a moment.")
+        }
     }
 
     /**
@@ -245,7 +265,11 @@ class TvLink(private val app: Application) {
             // Tested on this box: it ignores WAKEUP, and POWER wakes it from standby in about a second. POWER is a
             // toggle, so it's sent only when the box itself said it's in standby; WAKEUP covers an unknown state.
             remote.sendKey(if (reported == false) Keys.POWER else Keys.WAKEUP)
-            if (awaitPowerOn(5_000)) return@runOpening Trace.i("turn on: box confirmed it's on")
+            if (awaitPowerOn(8_000)) {
+                Trace.i("turn on: box confirmed it's on")
+                delay(TV_FOLLOWS_MS)
+                return@runOpening
+            }
             notify("The box didn't say it woke up. If the TV is still dark, switch the TV to the Shoq box's input.")
         }
     }
@@ -372,6 +396,62 @@ class TvLink(private val app: Application) {
             remote.sendKey(Keys.DPAD_CENTER)
             if (awaitApp(6_000) { it == SETTINGS_PACKAGE } == null) {
                 notify("Settings didn't open. On the TV's home screen, press Up, then OK.")
+                return@runOpening
+            }
+            toSettingsList(remote)
+        }
+    }
+
+    /**
+     * The box's Settings panel reopens on the page last used (seen 2026-12-19: Remotes & accessories after pairing
+     * buds). Left goes up one page and does nothing on the main list, so two Lefts always land on the main list.
+     */
+    private suspend fun toSettingsList(remote: RemoteClient) {
+        delay(1_200)
+        repeat(2) {
+            remote.sendKey(Keys.DPAD_LEFT)
+            delay(500)
+        }
+    }
+
+    /**
+     * Remotes & accessories is the last of the main list's five items (Network, Accounts, Apps, Device Preferences,
+     * Remotes & accessories), and Add accessory is the first line inside it. The box has no Connect/Disconnect:
+     * paired buds connect by themselves when they leave the case, and the box's sound goes back to the TV when
+     * they go back in (tested 2026-12-19). [pair] presses Add accessory; otherwise the first device is focused.
+     */
+    fun openHeadphones(pair: Boolean) {
+        val remote = client ?: return notify(NOT_CONNECTED)
+        Trace.i(if (pair) "pair headphones" else "open headphones")
+        runOpening(SETTINGS_PACKAGE) {
+            remote.sendKey(Keys.HOME)
+            delay(1_500)
+            remote.sendKey(Keys.DPAD_UP)
+            delay(600)
+            remote.sendKey(Keys.DPAD_CENTER)
+            if (awaitApp(6_000) { it == SETTINGS_PACKAGE } == null) {
+                notify("Settings didn't open. On the TV's home screen, press Up, then OK.")
+                return@runOpening
+            }
+            toSettingsList(remote)
+            repeat(6) {
+                remote.sendKey(Keys.DPAD_DOWN)
+                delay(250)
+            }
+            delay(300)
+            remote.sendKey(Keys.DPAD_CENTER)
+            delay(1_500)
+            repeat(10) {
+                remote.sendKey(Keys.DPAD_UP)
+                delay(250)
+            }
+            delay(400)
+            if (pair) {
+                remote.sendKey(Keys.DPAD_CENTER)
+                notify("Put your headphones in pairing mode, then pick them on the TV with OK.")
+            } else {
+                remote.sendKey(Keys.DPAD_DOWN)
+                notify("Your headphones are listed on the TV. OK opens one, where Unpair forgets it.")
             }
         }
     }

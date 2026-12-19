@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
@@ -108,6 +109,7 @@ import com.shoqremote.app.Widgets
 import com.shoqremote.app.Background
 import com.shoqremote.app.HOME_PACKAGE
 import com.shoqremote.app.Link
+import com.shoqremote.app.POWER_OFF_TARGET
 import com.shoqremote.app.POWER_TARGET
 import com.shoqremote.app.PairingStep
 import com.shoqremote.app.RemoteTileService
@@ -152,6 +154,17 @@ fun RemoteApp(vm: RemoteViewModel) {
     }
     val codePrompt by vm.codePrompt.collectAsStateWithLifecycle()
     var typing by rememberSaveable { mutableStateOf(false) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    // Status bar icons follow the theme: light icons on the dark themes, dark ones on Daylight.
+    val dark = Palette.theme.dark
+    LaunchedEffect(dark) {
+        (context as? androidx.activity.ComponentActivity)?.enableEdgeToEdge(
+            if (dark) androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            else androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            if (dark) androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            else androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
+    }
     val onType: () -> Unit = { typing = true }
     LaunchedEffect(vm) { vm.imeRequests.collect { typing = true } }
     BackHandler(enabled = paired && !typing && section != Section.REMOTE) { section = Section.REMOTE }
@@ -161,7 +174,7 @@ fun RemoteApp(vm: RemoteViewModel) {
                 containerColor = Palette.Background,
                 topBar = {
                     Column {
-                        TopArea(state, vm)
+                        TopArea(state, vm) { settingsOpen = true }
                         UpdateBanner(vm)
                     }
                 },
@@ -192,12 +205,13 @@ fun RemoteApp(vm: RemoteViewModel) {
                 }
             }
             if (typing && paired) TypePanel(state, vm) { typing = false }
+            if (settingsOpen) SettingsPage(state, vm) { settingsOpen = false }
         }
     }
 }
 
 @Composable
-private fun TopArea(state: UiState, vm: RemoteViewModel) {
+private fun TopArea(state: UiState, vm: RemoteViewModel, onSettings: () -> Unit) {
     val paired = state.link != Link.NOT_PAIRED
     Row(
         Modifier
@@ -214,7 +228,7 @@ private fun TopArea(state: UiState, vm: RemoteViewModel) {
             StatusLine(state)
         }
         if (paired) PowerButton(state, vm::power)
-        OverflowMenu(state, vm)
+        IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings", tint = Palette.Muted) }
     }
 }
 
@@ -223,7 +237,8 @@ private fun TopArea(state: UiState, vm: RemoteViewModel) {
 private fun PowerButton(state: UiState, onClick: () -> Unit) {
     val view = LocalView.current
     val on = state.link == Link.CONNECTED && state.power == true
-    val label = if (on) "Turn TV off" else "Turn TV on"
+    val busy = state.opening == POWER_TARGET || state.opening == POWER_OFF_TARGET
+    val label = if (busy) "Working" else if (on) "Turn TV off" else "Turn TV on"
     val tint = if (on) Palette.Danger else Palette.Good
     Box(
         Modifier
@@ -236,7 +251,7 @@ private fun PowerButton(state: UiState, onClick: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (state.opening == POWER_TARGET) {
+        if (state.opening == POWER_TARGET || state.opening == POWER_OFF_TARGET) {
             CircularProgressIndicator(Modifier.size(20.dp), color = tint, strokeWidth = 2.dp)
         } else {
             Icon(Icons.Rounded.PowerSettingsNew, label, Modifier.size(22.dp), tint = tint)
@@ -252,7 +267,7 @@ private fun TypeFab(onClick: () -> Unit) {
     Box(
         Modifier
             .size(56.dp)
-            .shadow(10.dp, shape, ambientColor = Palette.Indigo, spotColor = Palette.Indigo)
+            .shadow(10.dp, shape, ambientColor = Palette.Accent, spotColor = Palette.Accent)
             .clip(shape)
             .background(Palette.accent())
             .clickable(onClickLabel = "Type on the TV", role = Role.Button) {
@@ -274,7 +289,13 @@ private fun StatusLine(state: UiState) {
     }
 }
 
-private fun statusText(state: UiState): String = when (state.link) {
+private fun statusText(state: UiState): String = when {
+    state.opening == POWER_TARGET -> "Turning the TV on..."
+    state.opening == POWER_OFF_TARGET -> "Turning the TV off..."
+    else -> linkText(state)
+}
+
+private fun linkText(state: UiState): String = when (state.link) {
     Link.NOT_PAIRED -> "Not paired yet"
     Link.CONNECTING -> "Connecting to ${ShoqBox.NAME}..."
     Link.CONNECTED -> when {
@@ -285,7 +306,7 @@ private fun statusText(state: UiState): String = when (state.link) {
     Link.OFFLINE -> state.detail.ifBlank { "Can't reach the box" }
 }
 
-private fun statusColor(state: UiState): Color = when (state.link) {
+private fun statusColor(state: UiState): Color = if (state.opening == POWER_TARGET || state.opening == POWER_OFF_TARGET) Palette.Warn else when (state.link) {
     Link.CONNECTED -> if (state.power == false) Palette.Warn else Palette.Good
     Link.CONNECTING -> Palette.Warn
     Link.OFFLINE -> Palette.Danger
@@ -312,7 +333,7 @@ private fun UpdateBanner(vm: RemoteViewModel) {
             .fillMaxWidth()
             .clip(shape)
             .background(Palette.Panel)
-            .border(1.dp, Palette.Indigo.copy(alpha = 0.35f), shape)
+            .border(1.dp, Palette.Accent.copy(alpha = 0.35f), shape)
             .clickable(enabled = !busy, onClickLabel = "What's new") { details = true },
     ) {
         Row(
@@ -320,10 +341,10 @@ private fun UpdateBanner(vm: RemoteViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(Palette.Indigo.copy(alpha = 0.18f)),
+                Modifier.size(36.dp).clip(CircleShape).background(Palette.Accent.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(20.dp), tint = Palette.Indigo)
+                Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(20.dp), tint = Palette.Accent)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -347,7 +368,7 @@ private fun UpdateBanner(vm: RemoteViewModel) {
                 )
             }
             if (busy) {
-                CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp, color = Palette.Indigo)
+                CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 2.dp, color = Palette.Accent)
             } else {
                 Button(
                     onClick = { vm.installUpdate(context) },
@@ -361,7 +382,7 @@ private fun UpdateBanner(vm: RemoteViewModel) {
             LinearProgressIndicator(
                 progress = { percent / 100f },
                 modifier = Modifier.fillMaxWidth().height(3.dp),
-                color = Palette.Indigo,
+                color = Palette.Accent,
                 trackColor = Palette.Line,
                 drawStopIndicator = {},
             )
@@ -387,7 +408,7 @@ private fun UpdateBanner(vm: RemoteViewModel) {
                 }
                 if (release.notes.isNotBlank()) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("What's new", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.Indigo)
+                        Text("What's new", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Palette.Accent)
                         Text(release.notes, fontSize = 15.sp, lineHeight = 22.sp, color = Palette.Text)
                     }
                 }
@@ -420,123 +441,6 @@ private fun UpdateBanner(vm: RemoteViewModel) {
 }
 
 @Composable
-private fun OverflowMenu(state: UiState, vm: RemoteViewModel) {
-    var open by remember { mutableStateOf(false) }
-    var choosingWidget by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val activity = context as? Activity
-    if (choosingWidget) {
-        AlertDialog(
-            onDismissRequest = { choosingWidget = false },
-            title = { Text("Add a widget") },
-            text = {
-                Column {
-                    Widgets.choices.forEach { (name, provider) ->
-                        TextButton(
-                            onClick = {
-                                choosingWidget = false
-                                if (!Widgets.requestPin(context, provider)) {
-                                    vm.notify("Long-press your home screen, tap Widgets, then find My Tv.")
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(name, modifier = Modifier.fillMaxWidth()) }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { choosingWidget = false }) { Text("Cancel") } },
-        )
-    }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, "More", tint = Palette.Muted) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text("Notification controls") },
-                leadingIcon = { Icon(Icons.Rounded.NotificationsActive, null) },
-                trailingIcon = { if (state.notificationControls) Icon(Icons.Rounded.Check, "On") },
-                onClick = {
-                    open = false
-                    vm.setNotificationControls(!state.notificationControls)
-                },
-            )
-            DropdownMenuItem(
-                text = { Text("Phone volume buttons control the TV") },
-                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.VolumeUp, null) },
-                trailingIcon = { if (state.volumeButtons) Icon(Icons.Rounded.Check, "On") },
-                onClick = {
-                    open = false
-                    vm.setVolumeButtons(!state.volumeButtons)
-                },
-            )
-            val unrestricted = Background.isUnrestricted(context)
-            DropdownMenuItem(
-                text = { Text("Always stay connected") },
-                leadingIcon = { Icon(Icons.Rounded.BatteryFull, null) },
-                trailingIcon = { if (unrestricted) Icon(Icons.Rounded.Check, "On") },
-                onClick = {
-                    open = false
-                    if (unrestricted) {
-                        vm.notify("Already on: Android lets My Tv stay connected in the background.")
-                    } else {
-                        Background.requestUnrestricted(context)
-                    }
-                },
-            )
-            DropdownMenuItem(
-                text = { Text("Add a widget") },
-                leadingIcon = { Icon(Icons.Rounded.Widgets, null) },
-                onClick = {
-                    open = false
-                    choosingWidget = true
-                },
-            )
-            DropdownMenuItem(
-                text = { Text("Add tile to quick settings") },
-                leadingIcon = { Icon(Icons.Rounded.Add, null) },
-                onClick = {
-                    open = false
-                    activity?.let { RemoteTileService.requestAdd(it, vm::notify) }
-                },
-            )
-            if (state.link == Link.CONNECTED) {
-                DropdownMenuItem(
-                    text = { Text("TV settings") },
-                    leadingIcon = { Icon(Icons.Rounded.Settings, null) },
-                    onClick = {
-                        open = false
-                        vm.openTvSettings()
-                    },
-                )
-            }
-            val update by vm.update.collectAsStateWithLifecycle()
-            DropdownMenuItem(
-                text = {
-                    Column {
-                        Text("Check for updates")
-                        Text("Version ${update.installedName}", fontSize = 12.sp, color = Palette.Muted)
-                    }
-                },
-                leadingIcon = { Icon(Icons.Rounded.SystemUpdate, null) },
-                onClick = {
-                    open = false
-                    vm.checkForUpdate(manual = true)
-                },
-            )
-            if (state.link != Link.NOT_PAIRED) {
-                DropdownMenuItem(
-                    text = { Text("Pair again") },
-                    leadingIcon = { Icon(Icons.Rounded.Refresh, null) },
-                    onClick = {
-                        open = false
-                        vm.forgetPairing()
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun BottomBar(section: Section, onSelect: (Section) -> Unit) {
     Column {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Line))
@@ -544,7 +448,7 @@ private fun BottomBar(section: Section, onSelect: (Section) -> Unit) {
             val colors = NavigationBarItemDefaults.colors(
                 selectedIconColor = Palette.Text,
                 selectedTextColor = Palette.Text,
-                indicatorColor = Palette.Indigo.copy(alpha = 0.30f),
+                indicatorColor = Palette.Accent.copy(alpha = 0.30f),
                 unselectedIconColor = Palette.Muted,
                 unselectedTextColor = Palette.Muted,
             )
@@ -609,7 +513,7 @@ private fun CodeBanner(modifier: Modifier, name: String, code: String, onEnter: 
             .fillMaxWidth()
             .clip(shape)
             .background(Palette.Sheet)
-            .border(1.dp, Palette.Indigo.copy(alpha = 0.5f), shape)
+            .border(1.dp, Palette.Accent.copy(alpha = 0.5f), shape)
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -646,7 +550,7 @@ private fun PairingPanel(state: UiState, vm: RemoteViewModel) {
         when (state.pairing) {
             PairingStep.IDLE -> Button(onClick = vm::startPairing) { Text("Start pairing") }
             PairingStep.STARTING -> {
-                CircularProgressIndicator(color = Palette.Indigo)
+                CircularProgressIndicator(color = Palette.Accent)
                 Text("Asking the box for a code", color = Palette.Muted)
             }
             PairingStep.AWAITING_CODE, PairingStep.CHECKING -> CodeEntry(state, vm)

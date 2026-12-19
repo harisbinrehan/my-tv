@@ -177,7 +177,7 @@ internal fun TypePanel(state: UiState, vm: RemoteViewModel, onClose: () -> Unit)
                     .height(56.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(Palette.Raised)
-                    .border(1.dp, if (focused) Palette.Indigo.copy(alpha = 0.8f) else Palette.Line, RoundedCornerShape(18.dp))
+                    .border(1.dp, if (focused) Palette.Accent.copy(alpha = 0.8f) else Palette.Line, RoundedCornerShape(18.dp))
                     .padding(start = 16.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -208,7 +208,7 @@ internal fun TypePanel(state: UiState, vm: RemoteViewModel, onClose: () -> Unit)
                             .onFocusChanged { focused = it.isFocused },
                         singleLine = true,
                         textStyle = TextStyle(color = Palette.Text, fontSize = 18.sp, fontWeight = FontWeight.Medium),
-                        cursorBrush = SolidColor(Palette.Indigo),
+                        cursorBrush = SolidColor(Palette.Accent),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { submit(field.text) }, onDone = { submit(field.text) }),
                     )

@@ -156,6 +156,7 @@ class TvLinkService : Service() {
         return when {
             state.link == Link.NOT_PAIRED -> Card("My Tv", "Open My Tv to pair it with your Shoq box", Mode.NONE, muted, playing)
             state.opening == POWER_TARGET -> Card("Turning on your TV...", "Waking the Shoq box", Mode.NONE, muted, playing)
+            state.opening == POWER_OFF_TARGET -> Card("Turning off your TV...", "Sending the Shoq box to standby", Mode.NONE, muted, playing)
             state.link == Link.CONNECTING -> Card("My Tv", "Connecting to your TV...", Mode.NONE, muted, playing)
             // Unreachable usually means the box is in deep standby, so offer Turn on (it sends Wake-on-LAN first).
             state.link == Link.OFFLINE && state.detail == NO_WIFI -> Card("My Tv", "Waiting for your home Wi-Fi", Mode.NONE, muted, playing)

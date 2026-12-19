@@ -248,7 +248,7 @@ private fun NowHeader(state: UiState, media: CastMediaInfo?, openApps: () -> Uni
                     .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Rounded.BookmarkAdd, null, Modifier.size(16.dp), tint = Palette.Indigo)
+                Icon(Icons.Rounded.BookmarkAdd, null, Modifier.size(16.dp), tint = Palette.Accent)
                 Spacer(Modifier.width(4.dp))
                 Text("Save", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Palette.Text)
             }
@@ -289,7 +289,7 @@ private fun Progress(media: CastMediaInfo?, modifier: Modifier) {
                 Text(clockText(position), fontSize = 11.sp, color = Palette.Muted, maxLines = 1)
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Palette.Line)) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth((position / duration).toFloat()).background(Palette.Indigo))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth((position / duration).toFloat()).background(Palette.Accent))
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(clockText(duration), fontSize = 11.sp, color = Palette.Muted, maxLines = 1)
@@ -350,7 +350,7 @@ private fun VolumeCard(state: UiState, vm: RemoteViewModel, modifier: Modifier) 
     val view = LocalView.current
     // While muted the level is kept but drawn grey, so it's clear nothing is playing out loud.
     val trackColors = SliderDefaults.colors(
-        activeTrackColor = if (muted && dragging == null) Palette.Muted else Palette.Indigo,
+        activeTrackColor = if (muted && dragging == null) Palette.Muted else Palette.Accent,
         inactiveTrackColor = Palette.Line,
         disabledActiveTrackColor = Palette.Line,
         disabledInactiveTrackColor = Palette.Line,
@@ -440,7 +440,7 @@ private fun DPad(onKey: (Int, Int) -> Unit, size: Dp) {
             Modifier
                 .size(size)
                 .clip(CircleShape)
-                .background(Brush.verticalGradient(listOf(Color(0xFF222227), Color(0xFF151518))))
+                .background(Brush.verticalGradient(listOf(Palette.theme.padTop, Palette.theme.padBottom)))
                 .border(1.dp, Palette.Line, CircleShape),
         ) {
             val zone = Modifier.size(size * 0.33f)
@@ -463,8 +463,8 @@ private fun DPad(onKey: (Int, Int) -> Unit, size: Dp) {
                 Modifier
                     .size(size * 0.42f)
                     .align(Alignment.Center)
-                    .border(1.dp, Color(0xFF34343C), CircleShape),
-                brush = Brush.verticalGradient(listOf(Color(0xFF2C2C33), Color(0xFF1B1B20))),
+                    .border(1.dp, Palette.theme.okRing, CircleShape),
+                brush = Brush.verticalGradient(listOf(Palette.theme.okTop, Palette.theme.okBottom)),
             ) {
                 Text("OK", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Palette.Text, letterSpacing = 1.sp)
             }
@@ -503,7 +503,7 @@ private fun Shortcut(
         modifier
             .clip(shape)
             .then(if (selected) Modifier.background(Palette.accent()) else Modifier.background(CardBrush))
-            .border(1.dp, if (accent && !selected) Palette.Indigo.copy(alpha = 0.45f) else Palette.Line, shape)
+            .border(1.dp, if (accent && !selected) Palette.Accent.copy(alpha = 0.45f) else Palette.Line, shape)
             .clickable(onClickLabel = label, role = Role.Button) {
                 view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 onClick()
@@ -514,7 +514,7 @@ private fun Shortcut(
         if (busy) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Palette.Text)
         } else {
-            Icon(icon, null, Modifier.size(22.dp), tint = if (accent && !selected) Palette.Indigo else Palette.Text)
+            Icon(icon, null, Modifier.size(22.dp), tint = if (accent && !selected) Palette.Accent else Palette.Text)
         }
         Spacer(Modifier.height(4.dp))
         Text(label, fontSize = 11.sp, color = if (selected) Palette.Text else Palette.Muted, maxLines = 1)
