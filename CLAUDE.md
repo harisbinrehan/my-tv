@@ -33,7 +33,15 @@ Requests made over the build, all implemented in version 3 unless noted:
 8. TV section: list all channels by category (Sports, News and so on), search them, pin and arrange them.
    Partly done: the list starts empty because no channel list could be obtained (see section 9).
 
-## 3. Current state (version 23: version 5, plus section 9 item 6, the activity log in section 8, and in-app updates in section 7)
+## 3. Current state (version 24: version 5, plus section 9 item 6, the activity log in section 8, and in-app updates in section 7)
+
+### Version 24 (2026-12-19)
+
+- Settings › About › Check for updates answers on the Settings page itself (the owner: "clicking check for updates
+  does not do anything"): the page covers the remote screen, where the answer used to appear (the snackbar and the
+  "Update ready" card). The row now says Checking..., "is the newest version", or "Update to My Tv N" (a tap
+  downloads and installs), and messages show over the Settings page. A tap while an automatic check runs is answered
+  by that check instead of being dropped.
 
 ### Version 23 (2026-12-19)
 

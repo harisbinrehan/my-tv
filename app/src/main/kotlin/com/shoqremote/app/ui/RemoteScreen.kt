@@ -184,7 +184,7 @@ fun RemoteApp(vm: RemoteViewModel) {
                         TypeFab(onType)
                     }
                 },
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = { if (!settingsOpen) SnackbarHost(snackbar) },
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     when {
@@ -204,7 +204,11 @@ fun RemoteApp(vm: RemoteViewModel) {
                 }
             }
             if (typing && paired) TypePanel(state, vm) { typing = false }
-            if (settingsOpen) SettingsPage(state, vm) { settingsOpen = false }
+            if (settingsOpen) {
+                SettingsPage(state, vm) { settingsOpen = false }
+                // Messages show over the Settings page too (they were under it, so Check for updates seemed dead).
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp))
+            }
         }
     }
 }

@@ -176,7 +176,22 @@ fun SettingsPage(state: UiState, vm: RemoteViewModel, onClose: () -> Unit) {
 
             Heading("About")
             Group {
-                SettingRow(Icons.Rounded.SystemUpdate, "Check for updates", "My Tv ${update.installedName}") { vm.checkForUpdate(manual = true) }
+                // The answer shows here: the remote's update card and messages are under this page.
+                val ready = update.available
+                val busy = update.progress != null || update.installing
+                SettingRow(
+                    icon = Icons.Rounded.SystemUpdate,
+                    title = if (ready != null) "Update to My Tv ${ready.versionName}" else "Check for updates",
+                    detail = when {
+                        update.installing -> "Confirm on the next screen"
+                        update.progress != null -> "Downloading ${update.progress}%"
+                        update.checking -> "Checking..."
+                        ready != null -> "You have ${update.installedName}. Tap to download and install."
+                        update.upToDate -> "My Tv ${update.installedName} is the newest version"
+                        else -> "My Tv ${update.installedName}"
+                    },
+                    enabled = !busy && !update.checking,
+                ) { if (ready != null) vm.installUpdate(context) else vm.checkForUpdate(manual = true) }
             }
         }
     }

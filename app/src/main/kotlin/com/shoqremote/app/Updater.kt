@@ -39,6 +39,10 @@ data class UpdateState(
     val progress: Int? = null,
     val installing: Boolean = false,
     val dismissed: Boolean = false,
+    /** A check the owner asked for is running (Settings shows "Checking..."). */
+    val checking: Boolean = false,
+    /** The last check the owner asked for found this version the newest. */
+    val upToDate: Boolean = false,
 )
 
 /**
@@ -54,27 +58,36 @@ class Updater(private val app: Application, private val notify: (String) -> Unit
     private val _state = MutableStateFlow(UpdateState(installedName = installed.versionName.orEmpty()))
     val state: StateFlow<UpdateState> = _state.asStateFlow()
     private var job: Job? = null
+    private var checkJob: Job? = null
+    /** Someone tapped Check for updates while a check was running: that check answers them. */
+    @Volatile private var answer = false
     @Volatile private var lastCheck = 0L
 
     /** On every return to the app, at most every 15 minutes; [manual] always checks and always answers. */
     fun check(manual: Boolean = false) {
-        if (job?.isActive == true) return
+        // A tap while an automatic check runs used to be dropped without a word: now that check answers it.
+        if (manual) { answer = true; _state.update { it.copy(checking = true, upToDate = false) } }
+        if (checkJob?.isActive == true) return
         val now = SystemClock.elapsedRealtime()
         if (!manual && lastCheck != 0L && now - lastCheck < CHECK_EVERY_MS) return
         lastCheck = now
-        job = scope.launch {
+        checkJob = scope.launch {
             try {
                 val release = fetchRelease()
                 Trace.i("update check: newest is ${release.versionName} (${release.versionCode}), installed ${installed.versionName} ($installedCode)")
+                val asked = answer
                 if (release.versionCode > installedCode) {
-                    _state.update { it.copy(available = release, dismissed = if (manual) false else it.dismissed && it.available == release) }
+                    _state.update { it.copy(available = release, dismissed = if (asked) false else it.dismissed && it.available == release) }
                 } else {
-                    _state.update { it.copy(available = null) }
-                    if (manual) notify("My Tv is up to date (version ${installed.versionName}).")
+                    _state.update { it.copy(available = null, upToDate = asked) }
+                    if (asked) notify("My Tv is up to date (version ${installed.versionName}).")
                 }
             } catch (e: Exception) {
                 Trace.w("update check failed", e)
-                if (manual) notify("Couldn't check for updates. Check the internet connection and try again.")
+                if (answer) notify("Couldn't check for updates. Check the internet connection and try again.")
+            } finally {
+                answer = false
+                _state.update { it.copy(checking = false) }
             }
         }
     }
