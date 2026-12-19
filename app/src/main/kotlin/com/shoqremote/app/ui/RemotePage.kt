@@ -91,7 +91,7 @@ import kotlin.math.roundToInt
 
 /**
  * The remote, styled after the owner's reference design: what's playing (with its play controls) and the volume at
- * the top, then the big pad and Back / Home / Assistant / Keyboard low, within the thumb's reach. Live TV and TV
+ * the top, then the big pad and Back / Home / Assistant (unless turned off in Settings) / Keyboard low, within the thumb's reach. Live TV and TV
  * settings live in the bottom bar and the menu, so they aren't repeated here. Sized from the space available, so it
  * never scrolls; the card's title part only shows when the pad still gets 220 dp (its controls always do).
  */
@@ -143,13 +143,15 @@ internal fun RemotePage(state: UiState, vm: RemoteViewModel, onVoice: () -> Unit
             Row(Modifier.fillMaxWidth().height(keys), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LabeledKey(onKey, Keys.BACK, Icons.AutoMirrored.Rounded.ArrowBack, "Back", Modifier.weight(1f).fillMaxHeight())
                 LabeledKey(onKey, Keys.HOME, Icons.Rounded.Home, "Home", Modifier.weight(1f).fillMaxHeight())
-                Shortcut(
-                    Icons.Rounded.Mic,
-                    if (state.listening) "Listening" else "Assistant",
-                    Modifier.weight(1f).fillMaxHeight(),
-                    selected = state.listening,
-                    onClick = onVoice,
-                )
+                if (vm.showAssistant) {
+                    Shortcut(
+                        Icons.Rounded.Mic,
+                        if (state.listening) "Listening" else "Assistant",
+                        Modifier.weight(1f).fillMaxHeight(),
+                        selected = state.listening,
+                        onClick = onVoice,
+                    )
+                }
                 Shortcut(Icons.Rounded.Keyboard, "Keyboard", Modifier.weight(1f).fillMaxHeight(), accent = true, onClick = onType)
             }
         }

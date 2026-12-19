@@ -203,6 +203,22 @@
                 android:contentDescription="Turn the TV on or off"
                 android:padding="11dp"
                 android:src="@drawable/ic_n_power" />
+            <ProgressBar
+                android:id="@+id/w_power_busy_on"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:indeterminate="true"
+                android:indeterminateTint="#34D27B"
+                android:visibility="gone" />
+            <ProgressBar
+                android:id="@+id/w_power_busy_off"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:indeterminate="true"
+                android:indeterminateTint="#FF5B57"
+                android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
 </LinearLayout>

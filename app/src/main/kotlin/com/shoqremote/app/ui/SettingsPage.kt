@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.BatteryFull
 import androidx.compose.material.icons.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
@@ -123,6 +124,13 @@ fun SettingsPage(state: UiState, vm: RemoteViewModel, onClose: () -> Unit) {
 
             Heading("Theme")
             ThemePicker(Palette.theme.key, vm::setTheme)
+
+            Heading("Remote")
+            Group {
+                Toggle(Icons.Rounded.Mic, "Assistant button", "Show the Assistant key next to Keyboard on the remote", vm.showAssistant) {
+                    vm.showAssistantKey(!vm.showAssistant)
+                }
+            }
 
             Heading("Phone")
             Group {

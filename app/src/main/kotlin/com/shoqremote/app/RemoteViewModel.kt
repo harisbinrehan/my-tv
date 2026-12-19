@@ -1,6 +1,8 @@
 package com.shoqremote.app
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import com.shoqremote.atv.Direction
 import kotlinx.coroutines.flow.Flow
@@ -61,6 +63,15 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         com.shoqremote.app.ui.Palette.theme = com.shoqremote.app.ui.themeOf(prefs.getString("theme", null))
+    }
+
+    /** The Assistant key in the remote's bottom row; off gives Back, Home and Keyboard the row. */
+    var showAssistant by androidx.compose.runtime.mutableStateOf(prefs.getBoolean("assistant_key", true))
+        private set
+
+    fun showAssistantKey(show: Boolean) {
+        prefs.edit().putBoolean("assistant_key", show).apply()
+        showAssistant = show
     }
 
     fun setTheme(key: String) {

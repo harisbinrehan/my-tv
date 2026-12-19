@@ -16,4 +16,22 @@
         android:contentDescription="Turn the TV on or off"
         android:padding="13dp"
         android:src="@drawable/ic_n_power" />
+
+    <!-- Shown instead of the icon while the TV is being switched. -->
+    <ProgressBar
+        android:id="@+id/w_power_busy_on"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_gravity="center"
+        android:indeterminate="true"
+        android:indeterminateTint="#34D27B"
+        android:visibility="gone" />
+    <ProgressBar
+        android:id="@+id/w_power_busy_off"
+        android:layout_width="26dp"
+        android:layout_height="26dp"
+        android:layout_gravity="center"
+        android:indeterminate="true"
+        android:indeterminateTint="#FF5B57"
+        android:visibility="gone" />
 </FrameLayout>

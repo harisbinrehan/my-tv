@@ -45,7 +45,8 @@ class TvLinkService : Service() {
     private var idleStop: Job? = null
     private var tvVolume: VolumeProvider? = null
 
-    private enum class Mode { CONTROLS, POWER, NONE }
+    /** BUSY: the TV is being switched on or off; the panel's player shows a spinner and the power button only says wait. */
+    private enum class Mode { CONTROLS, POWER, BUSY, NONE }
 
     private data class Card(
         val title: String,
@@ -121,7 +122,8 @@ class TvLinkService : Service() {
         }
         when (intent?.action) {
             ACTION_KEY -> press(intent.getIntExtra(EXTRA_KEY, 0))
-            ACTION_TURN_ON -> link.turnOn()
+            // While a switch is running, power() just says to wait instead of starting another.
+            ACTION_TURN_ON -> if (link.state.value.opening.let { it == POWER_TARGET || it == POWER_OFF_TARGET }) link.power() else link.turnOn()
             ACTION_POWER -> link.power()
         }
         return START_STICKY
@@ -137,6 +139,9 @@ class TvLinkService : Service() {
     /** From the notification or a widget; a tap that beats the connection waits for it (5 s) instead of being lost. */
     private fun press(key: Int) {
         if (key == 0) return
+        // The panel's spinner stands where play / pause was; a tap on it while the TV switches does nothing.
+        val opening = link.state.value.opening
+        if (opening == POWER_TARGET || opening == POWER_OFF_TARGET) return
         if (link.state.value.link == Link.CONNECTED) {
             link.key(key)
         } else {
@@ -155,8 +160,8 @@ class TvLinkService : Service() {
         val playing = state.isPlaying()
         return when {
             state.link == Link.NOT_PAIRED -> Card("My Tv", "Open My Tv to pair it with your Shoq box", Mode.NONE, muted, playing)
-            state.opening == POWER_TARGET -> Card("Turning on your TV...", "Waking the Shoq box", Mode.NONE, muted, playing)
-            state.opening == POWER_OFF_TARGET -> Card("Turning off your TV...", "Sending the Shoq box to standby", Mode.NONE, muted, playing)
+            state.opening == POWER_TARGET -> Card("Turning on your TV...", "Waking the Shoq box", Mode.BUSY, muted, playing)
+            state.opening == POWER_OFF_TARGET -> Card("Turning off your TV...", "Sending the Shoq box to standby", Mode.BUSY, muted, playing)
             state.link == Link.CONNECTING -> Card("My Tv", "Connecting to your TV...", Mode.NONE, muted, playing)
             // Unreachable usually means the box is in deep standby, so offer Turn on (it sends Wake-on-LAN first).
             state.link == Link.OFFLINE && state.detail == NO_WIFI -> Card("My Tv", "Waiting for your home Wi-Fi", Mode.NONE, muted, playing)
@@ -266,6 +271,11 @@ class TvLinkService : Service() {
                 builder.addAction(powerAction("Turn on", ACTION_TURN_ON, TURN_ON_REQUEST))
                 style.setShowActionsInCompactView(0)
             }
+            // A tap here goes to link.power(), which ignores it while the TV is switching and says to wait.
+            Mode.BUSY -> {
+                builder.addAction(powerAction("Working...", ACTION_POWER, POWER_REQUEST, R.drawable.ic_n_wait))
+                style.setShowActionsInCompactView(0)
+            }
             Mode.NONE -> Unit
         }
         return builder.setStyle(style).build()
@@ -303,15 +313,21 @@ class TvLinkService : Service() {
                 state.setState(PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f)
                 state.addCustomAction(PlaybackState.CustomAction.Builder(CUSTOM_POWER, "Turn on", R.drawable.ic_n_power).build())
             }
+            // Android 13+ draws a buffering session's play button as a spinner: the loading sign in the panel.
+            Mode.BUSY -> {
+                state.setActions(PlaybackState.ACTION_PLAY_PAUSE)
+                state.setState(PlaybackState.STATE_BUFFERING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f)
+                state.addCustomAction(PlaybackState.CustomAction.Builder(CUSTOM_POWER, "Working...", R.drawable.ic_n_wait).build())
+            }
             Mode.NONE -> state.setState(PlaybackState.STATE_NONE, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 0f)
         }
         return state.build()
     }
 
-    private fun powerAction(title: String, action: String, request: Int): Notification.Action {
+    private fun powerAction(title: String, action: String, request: Int, icon: Int = R.drawable.ic_n_power): Notification.Action {
         val intent = Intent(this, TvLinkService::class.java).setAction(action)
         val pending = PendingIntent.getService(this, request, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return Notification.Action.Builder(Icon.createWithResource(this, R.drawable.ic_n_power), title, pending).build()
+        return Notification.Action.Builder(Icon.createWithResource(this, icon), title, pending).build()
     }
 
     private fun action(icon: Int, title: String, key: Int): Notification.Action {

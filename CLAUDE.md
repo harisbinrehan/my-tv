@@ -33,11 +33,22 @@ Requests made over the build, all implemented in version 3 unless noted:
 8. TV section: list all channels by category (Sports, News and so on), search them, pin and arrange them.
    Partly done: the list starts empty because no channel list could be obtained (see section 9).
 
-## 3. Current state (version 22: version 5, plus section 9 item 6, the activity log in section 8, and in-app updates in section 7)
+## 3. Current state (version 23: version 5, plus section 9 item 6, the activity log in section 8, and in-app updates in section 7)
+
+### Version 23 (2026-12-19)
+
+- No gear: a tap on the TV logo (or the name beside it) in the top left opens Settings.
+- Settings › Remote › **Assistant button** (pref `assistant_key`, default on): off takes the Assistant key out of the
+  remote's bottom row, so Back, Home and Keyboard share it. Voice from Apps still works.
+- **Power loading everywhere**: the widgets put a spinner on their power button (green turning on, red turning off)
+  and say "Turning on/off your TV..."; the notification shows that text with an hourglass "Working..." action, and on
+  Android 13+ the panel's player is a buffering session (Android draws a spinner there). Taps meanwhile do nothing but
+  say to wait. `MyTvApp` now refreshes the widgets from the link state whenever the app runs, not only while the
+  notification service does. Checked on the emulator with the box address pointed nowhere (a 25 s turn-on attempt).
 
 ### Version 22 (2026-12-19)
 
-- The ⋮ dropdown is now a Settings page (gear in the header, `ui/SettingsPage.kt`): Headphones on the TV, Theme,
+- The ⋮ dropdown is now a Settings page (gear in the header until the next version, `ui/SettingsPage.kt`): Headphones on the TV, Theme,
   Phone (notification controls, volume buttons, stay connected, widget, quick settings tile), TV box (TV settings,
   Pair again with a confirmation), About (check for updates).
 - **Headphones** (`TvLink.openHeadphones`). Mapped on the box with the owner at the TV, 2026-12-19:
@@ -472,7 +483,7 @@ adb logcat -v time -s MyTv
    While NetMirror was on screen the box reported `com.netflix.ninja`, so NetMirror may be installed under Netflix's
    package; to confirm, ask what the Netflix tile opens. Apps Google Play has no page for (HTTP 404,
    `Storage.noPlayPage`) now say "Tap the mic and say 'Open <name>'"; tiles can be renamed.
-   The Mac test identity lives in `~/Library/Application Support/MyTvCli/state` (this Mac paired 2026-12-19).
+   The Mac test identity lives in `~/Library/Application Support/MyTvCli/state` (this Mac paired 2026-12-19; the box had dropped that pairing by the evening, probably when the phone paired v22: pair again with `cli pair` before testing).
    **The box forgot that pairing when it restarted at 18:28**; check whether phones lose theirs too.
 
 ## 10. If this is a different Shoq box

@@ -154,9 +154,9 @@ fun MyTvTheme(content: @Composable () -> Unit) {
 
 /** The app's mark: the launcher icon's TV glyph on its indigo-to-cyan gradient. */
 @Composable
-fun Logo(size: Dp) {
+fun Logo(size: Dp, modifier: Modifier = Modifier) {
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(Palette.accent()),
+        modifier.size(size).clip(RoundedCornerShape(size * 0.28f)).background(Palette.accent()),
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(R.drawable.ic_tile), null, Modifier.size(size * 0.64f), tint = Color.White)

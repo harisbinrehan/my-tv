@@ -60,7 +60,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
@@ -221,14 +220,24 @@ private fun TopArea(state: UiState, vm: RemoteViewModel, onSettings: () -> Unit)
             .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Logo(40.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("My Tv", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.Text)
-            StatusLine(state)
+        // The TV logo (and the name beside it) opens Settings; there's no separate gear.
+        Row(
+            Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClickLabel = "Settings", role = Role.Button, onClick = onSettings)
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Logo(40.dp)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text("My Tv", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Palette.Text)
+                StatusLine(state)
+            }
         }
         if (paired) PowerButton(state, vm::power)
-        IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings", tint = Palette.Muted) }
+        Spacer(Modifier.width(12.dp))
     }
 }
 

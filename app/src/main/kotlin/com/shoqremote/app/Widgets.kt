@@ -15,7 +15,16 @@ import com.shoqremote.atv.Keys
  * changes. They show the same state as the notification.
  */
 object Widgets {
-    private data class Look(val on: Boolean, val connected: Boolean, val title: String, val subtitle: String, val muted: Boolean, val playing: Boolean)
+    private data class Look(
+        val on: Boolean,
+        val connected: Boolean,
+        val title: String,
+        val subtitle: String,
+        val muted: Boolean,
+        val playing: Boolean,
+        /** "on" or "off" while the TV is being switched: the power button turns into a spinner. */
+        val switching: String? = null,
+    )
 
     @Volatile private var shown: Look? = null
 
@@ -61,6 +70,11 @@ object Widgets {
             !on -> "Tap power to turn it on"
             else -> "On your TV"
         }
+        // While the TV is being switched the widgets say so, the same as the app and the notification.
+        when (state.opening) {
+            POWER_TARGET -> return Look(on, connected, "Turning on your TV...", "Waking the Shoq box", state.volume?.muted == true, playing, "on")
+            POWER_OFF_TARGET -> return Look(on, connected, "Turning off your TV...", "Sending the Shoq box to standby", state.volume?.muted == true, playing, "off")
+        }
         // A video's title and channel when the app on the TV reports them over Cast.
         val media = state.nowPlaying()?.takeIf { on && it.title != null }
         if (media != null) {
@@ -101,11 +115,25 @@ object Widgets {
         setOnClickPendingIntent(R.id.w_play, keyIntent(context, Keys.MEDIA_PLAY_PAUSE))
     }
 
-    /** Red to turn off while the box says it's on, green to turn on otherwise; it never sends a blind toggle. */
+    /**
+     * Red to turn off while the box says it's on, green to turn on otherwise; it never sends a blind toggle. While the
+     * TV is being switched it shows a spinner in the colour of what's happening, and a tap only says to wait.
+     */
     private fun RemoteViews.powerButton(context: Context, look: Look) {
-        setInt(R.id.w_power, "setBackgroundResource", if (look.on) R.drawable.bg_widget_power_on else R.drawable.bg_widget_power_off)
-        setInt(R.id.w_power, "setColorFilter", if (look.on) 0xFFFF5B57.toInt() else 0xFF34D27B.toInt())
-        setContentDescription(R.id.w_power, if (look.on) "Turn TV off" else "Turn TV on")
+        val red = if (look.switching != null) look.switching == "off" else look.on
+        setInt(R.id.w_power, "setBackgroundResource", if (red) R.drawable.bg_widget_power_on else R.drawable.bg_widget_power_off)
+        setInt(R.id.w_power, "setColorFilter", if (red) 0xFFFF5B57.toInt() else 0xFF34D27B.toInt())
+        setInt(R.id.w_power, "setImageAlpha", if (look.switching != null) 0 else 255)
+        setViewVisibility(R.id.w_power_busy_on, if (look.switching == "on") android.view.View.VISIBLE else android.view.View.GONE)
+        setViewVisibility(R.id.w_power_busy_off, if (look.switching == "off") android.view.View.VISIBLE else android.view.View.GONE)
+        setContentDescription(
+            R.id.w_power,
+            when (look.switching) {
+                "on" -> "Turning the TV on"
+                "off" -> "Turning the TV off"
+                else -> if (look.on) "Turn TV off" else "Turn TV on"
+            },
+        )
         setOnClickPendingIntent(R.id.w_power, serviceIntent(context, TvLinkService.ACTION_POWER, POWER_REQUEST))
     }
 

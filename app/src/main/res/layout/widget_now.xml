@@ -60,13 +60,34 @@
         android:padding="11dp"
         android:src="@drawable/ic_n_play" />
 
-    <ImageView
-        android:id="@+id/w_power"
+    <FrameLayout
         android:layout_width="44dp"
         android:layout_height="44dp"
-        android:layout_marginStart="6dp"
-        android:background="@drawable/bg_widget_power_off"
-        android:contentDescription="Turn the TV on or off"
-        android:padding="11dp"
-        android:src="@drawable/ic_n_power" />
+        android:layout_marginStart="6dp">
+
+        <ImageView
+            android:id="@+id/w_power"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_widget_power_off"
+            android:contentDescription="Turn the TV on or off"
+            android:padding="11dp"
+            android:src="@drawable/ic_n_power" />
+        <ProgressBar
+            android:id="@+id/w_power_busy_on"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:indeterminate="true"
+            android:indeterminateTint="#34D27B"
+            android:visibility="gone" />
+        <ProgressBar
+            android:id="@+id/w_power_busy_off"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:indeterminate="true"
+            android:indeterminateTint="#FF5B57"
+            android:visibility="gone" />
+    </FrameLayout>
 </LinearLayout>
